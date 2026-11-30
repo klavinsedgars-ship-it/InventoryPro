@@ -75,6 +75,19 @@ export async function createApp(): Promise<Express> {
     next();
   });
 
+  // SELLING PAUSED (2026-11-30, operator's request): every background job —
+  // TME price/stock sync, listing ramp, recategorize sweep, order and message
+  // pulls, auto-messages, maintenance — is refused here, whoever calls it.
+  // The Vercel cron schedule is also emptied (vercel.json), so nothing calls
+  // them; this guard makes sure a stray or manual call can't either.
+  // To resume selling: set ALL_JOBS_PAUSED to false and restore the crons.
+  const ALL_JOBS_PAUSED = true;
+  if (ALL_JOBS_PAUSED) {
+    app.use("/api/cron", (_req, res) => {
+      res.json({ success: true, skipped: true, reason: "all jobs paused (selling on hold)" });
+    });
+  }
+
   await registerRoutes(app);
 
   // Apply additive schema/index migrations on first boot per process. All
